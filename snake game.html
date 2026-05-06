@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Snakely</title>
+
+<style>
+  body {
+    margin: 0;
+    background: #111;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+    text-align: center;
+  }
+
+  .score {
+    position: fixed;
+    top: 20px;
+    width: 100%;
+    font-size: 24px;
+    z-index: 10;
+  }
+
+  .stage {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .tile {
+    position: absolute;
+    background: rgba(255,255,255,0.05);
+    transition: background 0.2s;
+  }
+</style>
+</head>
+
+<body>
+
+<div class="score">0</div>
+<div class="stage"></div>
+
+<script>
+var g = {};
+
+/* ---------- UTIL ---------- */
+g.rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+/* ---------- GRID ---------- */
+g.Grid = function(cols, rows){
+  this.cols = cols;
+  this.rows = rows;
+  this.data = Array(cols).fill().map(()=>Array(rows).fill("empty"));
+};
+g.Grid.prototype.get = function(x,y){ return this.data[x][y]; };
+g.Grid.prototype.set = function(x,y,v){ this.data[x][y] = v; };
+
+/* ---------- TILE ---------- */
+g.Tile = function(x,y,size,parent){
+  this.x = x; this.y = y;
+  this.elem = document.createElement("div");
+  this.elem.className = "tile";
+  parent.appendChild(this.elem);
+  this.update(size);
+};
+g.Tile.prototype.update = function(size){
+  this.elem.style.left = this.x*size+"px";
+  this.elem.style.top = this.y*size+"px";
+  this.elem.style.width = size+"px";
+  this.elem.style.height = size+"px";
+};
+
+/* ---------- SNAKE ---------- */
+g.Snake = function(state){
+  this.state = state;
+  this.body = [{x:5,y:5},{x:4,y:5},{x:3,y:5}];
+  this.dir = "right";
+};
+
+g.Snake.prototype.move = function(){
+  let head = {...this.body[0]};
+
+  if(this.dir==="up") head.y--;
+  if(this.dir==="down") head.y++;
+  if(this.dir==="left") head.x--;
+  if(this.dir==="right") head.x++;
+
+  // wrap
+  head.x = (head.x + this.state.cols) % this.state.cols;
+  head.y = (head.y + this.state.rows) % this.state.rows;
+
+  // collision
+  if(this.state.grid.get(head.x,head.y)==="snake"){
+    alert("Game Over! Score: "+this.state.score);
+    location.reload();
+  }
+
+  this.body.unshift(head);
+
+  if(head.x===this.state.food.x && head.y===this.state.food.y){
+    this.state.score++;
+    document.querySelector(".score").innerText = this.state.score;
+    this.state.spawnFood();
+  } else {
+    this.body.pop();
+  }
+};
+
+/* ---------- GAME ---------- */
+g.Game = function(){
+  this.stage = document.querySelector(".stage");
+  this.score = 0;
+
+  this.cols = 20;
+  this.rows = 20;
+  this.size = 25;
+
+  this.stage.style.width = this.cols*this.size+"px";
+  this.stage.style.height = this.rows*this.size+"px";
+
+  this.grid = new g.Grid(this.cols,this.rows);
+  this.snake = new g.Snake(this);
+
+  this.spawnFood();
+
+  document.addEventListener("keydown", e=>{
+    if(e.key==="ArrowUp" && this.snake.dir!=="down") this.snake.dir="up";
+    if(e.key==="ArrowDown" && this.snake.dir!=="up") this.snake.dir="down";
+    if(e.key==="ArrowLeft" && this.snake.dir!=="right") this.snake.dir="left";
+    if(e.key==="ArrowRight" && this.snake.dir!=="left") this.snake.dir="right";
+  });
+
+  this.loop();
+};
+
+g.Game.prototype.spawnFood = function(){
+  this.food = {
+    x: g.rand(0,this.cols-1),
+    y: g.rand(0,this.rows-1)
+  };
+};
+
+g.Game.prototype.draw = function(){
+  this.stage.innerHTML="";
+
+  // reset grid
+  for(let x=0;x<this.cols;x++){
+    for(let y=0;y<this.rows;y++){
+      this.grid.set(x,y,"empty");
+    }
+  }
+
+  // draw snake
+  this.snake.body.forEach((p,i)=>{
+    this.grid.set(p.x,p.y,"snake");
+    let t = new g.Tile(p.x,p.y,this.size,this.stage);
+    t.elem.style.background = i===0 ? "#fff" : "#aaa";
+  });
+
+  // draw food
+  let f = new g.Tile(this.food.x,this.food.y,this.size,this.stage);
+  f.elem.style.background = "lime";
+};
+
+g.Game.prototype.loop = function(){
+  setInterval(()=>{
+    this.snake.move();
+    this.draw();
+  },120);
+};
+
+/* ---------- START ---------- */
+new g.Game();
+</script>
+
+</body>
+</html>    
